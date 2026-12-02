@@ -461,14 +461,109 @@
       { id: 26, nombre: "VILLARROEL, SOFIA", categoria: "ayuda", copia: false }
     ];
 
-    const STORAGE_KEY_AULA = "ubicacion_aula_8egb_v1";
+    const STORAGE_KEY_AULA = "ubicacion_aula_8egb_v2";
 
-    function construirConfiguracionPorDefecto() {
-      const ordenados = [...alumnos].sort((a, b) => a.id - b.id);
+    function capitalizarPalabra(palabra) {
+      if (!palabra) return "";
+      return palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase();
+    }
+
+    function parsearNombreApellido(alumno) {
+      let apellido = "";
+      let primerNombre = "";
+      if (alumno.nombre.includes(',')) {
+        const [ape, nom] = alumno.nombre.split(',');
+        apellido = ape.trim();
+        primerNombre = nom.trim().split(/[\s_]+/)[0] || "";
+      } else {
+        const partes = alumno.nombre.trim().split(/[\s_]+/);
+        primerNombre = partes[0] || "";
+        apellido = partes[partes.length - 1] || "";
+      }
       return {
-        gridIds: ordenados.slice(0, 24).map(a => a.id),
-        specialC1Id: ordenados[24] ? ordenados[24].id : 25,
-        specialC2Id: ordenados[25] ? ordenados[25].id : 26
+        primerNombre: capitalizarPalabra(primerNombre),
+        apellido: capitalizarPalabra(apellido),
+        inicialApellido: apellido.charAt(0).toUpperCase() || ""
+      };
+    }
+
+    // Nombre corto para Grupos y Ubicación en el Aula:
+    // Solo primer nombre; agrega inicial o apellido solo si hay nombres repetidos en el curso.
+    function obtenerNombreCortoUnico(alumno) {
+      const actual = parsearNombreApellido(alumno);
+      const mismosNombres = alumnos.filter(
+        a => a.id !== alumno.id && parsearNombreApellido(a).primerNombre === actual.primerNombre
+      );
+
+      if (mismosNombres.length === 0) {
+        return actual.primerNombre;
+      }
+
+      const mismasInicialesApellido = mismosNombres.filter(
+        a => parsearNombreApellido(a).inicialApellido === actual.inicialApellido
+      );
+
+      if (mismasInicialesApellido.length > 0 && actual.apellido) {
+        return `${actual.primerNombre} ${actual.apellido}`;
+      }
+
+      return actual.inicialApellido
+        ? `${actual.primerNombre} ${actual.inicialApellido}.`
+        : actual.primerNombre;
+    }
+
+    // Distribución inicial por zonas:
+    // 1) Quienes tienen copia: true van cerca del escritorio (puestos frontales y F1/F2 lado escritorio)
+    // 2) Categoría "ayuda" en primeras filas (adelante)
+    // 3) Categoría "promedio" en la zona media
+    // 4) Categoría "avanzado" en las filas de atrás (F6)
+    function construirConfiguracionPorDefecto() {
+      const conCopia = alumnos.filter(a => a.copia).sort((a, b) => a.id - b.id);
+      const sinCopiaAyuda = alumnos.filter(a => !a.copia && a.categoria === "ayuda").sort((a, b) => a.id - b.id);
+      const sinCopiaPromedio = alumnos.filter(a => !a.copia && a.categoria === "promedio").sort((a, b) => a.id - b.id);
+      const sinCopiaAvanzado = alumnos.filter(a => !a.copia && a.categoria === "avanzado").sort((a, b) => a.id - b.id);
+
+      // Orden de prioridad de adelante hacia atrás:
+      // Primero copia (cerca escritorio), luego ayuda (adelante), luego promedio (medio), luego avanzado (atrás)
+      const colaOrdenada = [
+        ...conCopia,
+        ...sinCopiaAyuda,
+        ...sinCopiaPromedio,
+        ...sinCopiaAvanzado
+      ];
+
+      // Los 2 primeros puestos quedan en los 2 lugares adelante (frente a C1 y frente a C2)
+      const specialC1Id = colaOrdenada[0].id;
+      const specialC2Id = colaOrdenada[1].id;
+
+      // Los 24 restantes llenan las filas F1 a F6 (F1 adelante -> F6 atrás)
+      // Dentro de F1 y F2 se prioriza el lado derecho (C4, C3) que está junto al escritorio
+      const restantes24 = colaOrdenada.slice(2, 26);
+      const gridIds = new Array(24);
+
+      const ordenIndicesAsientos = [
+        // Fila 1 (más adelante, empezando por C4/C3 cerca del escritorio)
+        3, 2, 1, 0,
+        // Fila 2
+        7, 6, 5, 4,
+        // Fila 3 (zona media)
+        8, 9, 10, 11,
+        // Fila 4 (zona media)
+        12, 13, 14, 15,
+        // Fila 5 (zona media-atrás)
+        16, 17, 18, 19,
+        // Fila 6 (atrás: avanzados)
+        20, 21, 22, 23
+      ];
+
+      ordenIndicesAsientos.forEach((seatIdx, pos) => {
+        gridIds[seatIdx] = restantes24[pos].id;
+      });
+
+      return {
+        gridIds,
+        specialC1Id,
+        specialC2Id
       };
     }
 
@@ -497,48 +592,6 @@
         }
       });
     };
-
-    function parsearNombreApellido(alumno) {
-      let apellido = "";
-      let primerNombre = "";
-      if (alumno.nombre.includes(',')) {
-        const [ape, nom] = alumno.nombre.split(',');
-        apellido = ape.trim();
-        primerNombre = nom.trim().split(/[\s_]+/)[0];
-      } else {
-        const partes = alumno.nombre.trim().split(/[\s_]+/);
-        primerNombre = partes[0];
-        apellido = partes[partes.length - 1];
-      }
-      return {
-        primerNombre,
-        apellido,
-        inicialApellido: apellido.charAt(0) || ""
-      };
-    }
-
-    function obtenerEtiquetaSinSiglaInnecesaria(alumno) {
-      const actual = parsearNombreApellido(alumno);
-      const mismosNombres = alumnos.filter(
-        a => a.id !== alumno.id && parsearNombreApellido(a).primerNombre === actual.primerNombre
-      );
-
-      if (mismosNombres.length === 0) {
-        return actual.primerNombre;
-      }
-
-      const mismasInicialesApellido = mismosNombres.filter(
-        a => parsearNombreApellido(a).inicialApellido === actual.inicialApellido
-      );
-
-      if (mismasInicialesApellido.length > 0 && actual.apellido) {
-        return `${actual.primerNombre} ${actual.apellido}`;
-      }
-
-      return actual.inicialApellido
-        ? `${actual.primerNombre} ${actual.inicialApellido}.`
-        : actual.primerNombre;
-    }
 
     function validarConfiguracionAula(data) {
       if (!data || !Array.isArray(data.gridIds) || data.gridIds.length !== 24) return false;
@@ -590,596 +643,3 @@
       try {
         await setDoc(doc(db, "ubicacion_aula", "8egb"), {
           gridIds: ubicacionAula.gridIds,
-          specialC1Id: ubicacionAula.specialC1Id,
-          specialC2Id: ubicacionAula.specialC2Id,
-          actualizado: new Date().toISOString()
-        });
-      } catch (e) {
-        console.error("Error guardando ubicación en Firebase:", e);
-      }
-    }
-
-    function actualizarEstadoCandadoUI() {
-      const board = document.getElementById('classroomBoard');
-      const btn = document.getElementById('btnCandadoAula');
-      const estadoTxt = document.getElementById('estadoIntercambioTexto');
-
-      if (aulaBloqueada) {
-        board.classList.add('locked');
-        btn.className = 'action-btn lock-btn-locked';
-        btn.innerText = '🔒 Bloqueado';
-        estadoTxt.innerText = 'Candado activo: desbloquea para intercambiar puestos.';
-      } else {
-        board.classList.remove('locked');
-        btn.className = 'action-btn lock-btn-unlocked';
-        btn.innerText = '🔓 Desbloqueado';
-        estadoTxt.innerText = puestoSeleccionadoKey
-          ? 'Selecciona el segundo puesto para intercambiar.'
-          : 'Haz clic en un puesto para elegir el primero.';
-      }
-    }
-
-    window.alternarCandadoAula = function() {
-      aulaBloqueada = !aulaBloqueada;
-      puestoSeleccionadoKey = null;
-      actualizarEstadoCandadoUI();
-      renderizarCroquisAula();
-    };
-
-    window.seleccionarPuestoAula = async function(key) {
-      if (aulaBloqueada) return;
-
-      if (!puestoSeleccionadoKey) {
-        puestoSeleccionadoKey = key;
-        actualizarEstadoCandadoUI();
-        renderizarCroquisAula();
-        return;
-      }
-
-      if (puestoSeleccionadoKey === key) {
-        puestoSeleccionadoKey = null;
-        actualizarEstadoCandadoUI();
-        renderizarCroquisAula();
-        return;
-      }
-
-      const obtenerAlumnoPorKey = (k) => {
-        if (k === 'special-c1') return ubicacionAula.specialC1Id;
-        if (k === 'special-c2') return ubicacionAula.specialC2Id;
-        const idx = Number(k.replace('grid-', ''));
-        return ubicacionAula.gridIds[idx];
-      };
-
-      const asignarAlumnoPorKey = (k, alumnoId) => {
-        if (k === 'special-c1') {
-          ubicacionAula.specialC1Id = alumnoId;
-        } else if (k === 'special-c2') {
-          ubicacionAula.specialC2Id = alumnoId;
-        } else {
-          const idx = Number(k.replace('grid-', ''));
-          ubicacionAula.gridIds[idx] = alumnoId;
-        }
-      };
-
-      const idA = obtenerAlumnoPorKey(puestoSeleccionadoKey);
-      const idB = obtenerAlumnoPorKey(key);
-
-      asignarAlumnoPorKey(puestoSeleccionadoKey, idB);
-      asignarAlumnoPorKey(key, idA);
-
-      puestoSeleccionadoKey = null;
-      actualizarEstadoCandadoUI();
-      renderizarCroquisAula();
-      await guardarUbicacionAula();
-    };
-
-    window.restaurarUbicacionPorDefecto = async function() {
-      if (!confirm("¿Restaurar la ubicación inicial del aula?")) return;
-      ubicacionAula = construirConfiguracionPorDefecto();
-      puestoSeleccionadoKey = null;
-      renderizarCroquisAula();
-      actualizarEstadoCandadoUI();
-      await guardarUbicacionAula();
-    };
-
-    function renderizarCroquisAula() {
-      const container = document.getElementById('classroomGrid');
-      const specialC1Box = document.getElementById('seat-special-c1');
-      const specialC2Box = document.getElementById('seat-special-c2');
-      if (!container || !specialC1Box || !specialC2Box) return;
-
-      const mapaAlumnos = new Map(alumnos.map(a => [a.id, a]));
-      let html = `<div class="row-label"></div><div class="col-label">C1</div><div class="col-label">C2</div><div class="col-label">C3</div><div class="col-label">C4</div>`;
-
-      for (let fila = 6; fila >= 1; fila--) {
-        const inicioIdx = (fila - 1) * 4;
-        html += `<div class="row-label">F${fila}</div>`;
-        for (let col = 0; col < 4; col++) {
-          const idx = inicioIdx + col;
-          const alumnoId = ubicacionAula.gridIds[idx];
-          const est = mapaAlumnos.get(alumnoId);
-          const key = `grid-${idx}`;
-          const selectedClass = puestoSeleccionadoKey === key ? 'seat-selected' : '';
-          const puntoBlanco = est && est.copia ? `<span class="copia-corner-dot" title="Cerca del escritorio"></span>` : '';
-          const etiqueta = est ? obtenerEtiquetaSinSiglaInnecesaria(est) : '';
-
-          html += `
-            <div class="seat-box ${selectedClass}" onclick="seleccionarPuestoAula('${key}')">
-              ${puntoBlanco}
-              <div class="seat-name">${etiqueta}</div>
-            </div>
-          `;
-        }
-      }
-
-      container.innerHTML = html;
-
-      const c1Est = mapaAlumnos.get(ubicacionAula.specialC1Id);
-      const c1SelectedClass = puestoSeleccionadoKey === 'special-c1' ? 'seat-selected' : '';
-      const c1Dot = c1Est && c1Est.copia ? `<span class="copia-corner-dot" title="Cerca del escritorio"></span>` : '';
-      const c1Label = c1Est ? obtenerEtiquetaSinSiglaInnecesaria(c1Est) : '';
-      specialC1Box.className = `special-seat-box special-seat-c1 ${c1SelectedClass}`;
-      specialC1Box.innerHTML = `${c1Dot}<div class="seat-name">${c1Label}</div>`;
-
-      const c2Est = mapaAlumnos.get(ubicacionAula.specialC2Id);
-      const c2SelectedClass = puestoSeleccionadoKey === 'special-c2' ? 'seat-selected' : '';
-      const c2Dot = c2Est && c2Est.copia ? `<span class="copia-corner-dot" title="Cerca del escritorio"></span>` : '';
-      const c2Label = c2Est ? obtenerEtiquetaSinSiglaInnecesaria(c2Est) : '';
-      specialC2Box.className = `special-seat-box special-seat-c2 ${c2SelectedClass}`;
-      specialC2Box.innerHTML = `${c2Dot}<div class="seat-name">${c2Label}</div>`;
-    }
-
-    window.abrirModalUbicacion = function() {
-      puestoSeleccionadoKey = null;
-      actualizarEstadoCandadoUI();
-      renderizarCroquisAula();
-      document.getElementById('modalUbicacion').classList.add('active');
-    };
-
-    window.cerrarModalUbicacion = function() {
-      puestoSeleccionadoKey = null;
-      document.getElementById('modalUbicacion').classList.remove('active');
-    };
-
-    window.alternarEspejoAula = function() {
-      const board = document.getElementById('classroomBoard');
-      const titulo = document.getElementById('tituloUbicacion');
-      board.classList.toggle('mirrored');
-      if (board.classList.contains('mirrored')) {
-        titulo.innerText = "Ubicación en el Aula - 8 EGB (Vista Espejo para Pizarra)";
-      } else {
-        titulo.innerText = "Ubicación en el Aula - 8 EGB (Vista Desde Escritorio)";
-      }
-    };
-
-    function obtenerNombreParaGrupo(alumno, listaAlumnos) {
-      let apellido = "";
-      let primerNombre = "";
-
-      if (alumno.nombre.includes(',')) {
-        let partes = alumno.nombre.split(',');
-        apellido = partes[0].trim();
-        let nombresPartes = partes[1].trim().split(/[\s_]+/);
-        primerNombre = nombresPartes[0];
-      } else {
-        let partes = alumno.nombre.trim().split(/[\s_]+/);
-        apellido = partes[partes.length - 1];
-        primerNombre = partes[0];
-      }
-
-      let repetidos = listaAlumnos.filter(a => {
-        let pName = a.nombre.includes(',') ? a.nombre.split(',')[1].trim().split(/[\s_]+/)[0] : a.nombre.trim().split(/[\s_]+/)[0];
-        return pName === primerNombre;
-      });
-
-      if (repetidos.length > 1 && apellido.length > 0) {
-        return `${primerNombre} ${apellido.charAt(0)}.`;
-      }
-
-      return primerNombre;
-    }
-
-    function formatearNombre(nombresStr) {
-      if (!nombresStr) return "";
-      const partes = nombresStr.trim().split(/[\s_]+/).filter(Boolean);
-      if (partes.length > 1) {
-        return `${partes[0]} ${partes[1].charAt(0)}.`;
-      }
-      return partes[0] || nombresStr.trim();
-    }
-
-    async function cargarBitacorasNube() {
-      try {
-        const querySnapshot = await getDocs(collection(db, "bitacoras_8egb"));
-        querySnapshot.forEach((docSnap) => {
-          bitacorasGlobal[String(docSnap.id)] = docSnap.data().notas || [];
-        });
-        actualizarIndicadoresNotas();
-      } catch (e) {
-        console.error("Error cargando bitácoras de 8 EGB: ", e);
-      }
-    }
-
-    function actualizarIndicadoresNotas() {
-      alumnos.forEach(alumno => {
-        const card = document.getElementById(`card-${alumno.id}`);
-        if (card) {
-          const notasAlumno = bitacorasGlobal[String(alumno.id)] || [];
-          if (notasAlumno.length > 0) {
-            card.classList.add('has-notes');
-          } else {
-            card.classList.remove('has-notes');
-          }
-        }
-      });
-    }
-
-    alumnos.forEach((alumno) => {
-      const partesNombre = alumno.nombre.split(',');
-      const apellido = (partesNombre[0] || '').trim();
-      const nombresOriginales = (partesNombre[1] || '').trim();
-      const nombresFormateados = formatearNombre(nombresOriginales);
-      const numStr = alumno.id < 10 ? `0${alumno.id}` : alumno.id;
-      
-      const card = document.createElement('div');
-      const catClass = `cat-${alumno.categoria}`;
-      const copiaClass = alumno.copia ? 'is-copia' : '';
-      card.className = `student-card ${catClass} ${copiaClass}`.trim();
-      card.id = `card-${alumno.id}`;
-
-      const estrellaHtml = '<div class="star-badge">★</div>';
-      const escritorioHtml = '<div class="desk-badge">ESCRITORIO</div>';
-
-      card.innerHTML = `
-        <div class="note-indicator"></div>
-        ${estrellaHtml}
-        ${escritorioHtml}
-        <div class="number-lastname-row">
-          <div class="student-number">${numStr}</div>
-          <div class="student-lastname" title="${apellido}">${apellido}</div>
-        </div>
-        <div class="student-name" title="${nombresOriginales}">${nombresFormateados}</div>
-      `;
-
-      let pressTimer = null;
-      const startPress = () => {
-        pressTimer = setTimeout(() => {
-          if (isTeacherMode) {
-            abrirBitacora(alumno.id, alumno.nombre);
-          }
-        }, 600);
-      };
-      const cancelPress = () => clearTimeout(pressTimer);
-
-      card.addEventListener('mousedown', startPress);
-      card.addEventListener('mouseup', cancelPress);
-      card.addEventListener('mouseleave', cancelPress);
-      card.addEventListener('touchstart', startPress);
-      card.addEventListener('touchend', cancelPress);
-      card.addEventListener('click', () => { toggleStatus(alumno.id); });
-
-      grid.appendChild(card);
-    });
-
-    window.toggleStatus = function(id) {
-      document.getElementById(`card-${id}`).classList.toggle('used');
-    }
-
-    window.resetAll = function() {
-      alumnos.forEach((alumno) => {
-        document.getElementById(`card-${alumno.id}`).classList.remove('used');
-      });
-      puntajesGrupos = {};
-    }
-
-    window.abrirBitacora = function(id, nombreCompleto) {
-      if (!isTeacherMode) return;
-      alumnoActualId = String(id);
-      alumnoActualNombre = nombreCompleto;
-      editandoIndice = null;
-      document.getElementById('tituloBitacora').innerText = `Bitácora: ${nombreCompleto}`;
-      document.getElementById('textoNuevaNota').value = '';
-      document.getElementById('labelEditorNota').innerText = "Agregar nueva nota o compromiso:";
-      document.getElementById('btnGuardarNota').innerText = "💾 Guardar Nota";
-      renderizarHistorialNotas();
-      document.getElementById('modalBitacora').classList.add('active');
-    }
-
-    window.cerrarModalBitacora = function() {
-      document.getElementById('modalBitacora').classList.remove('active');
-      actualizarIndicadoresNotas();
-    }
-
-    function renderizarHistorialNotas() {
-      const lista = document.getElementById('historialLista');
-      lista.innerHTML = '';
-      const notas = bitacorasGlobal[alumnoActualId] || [];
-
-      if (notas.length === 0) {
-        lista.innerHTML = '<div style="color: #64748b; font-size: 12px; text-align: center; padding: 8px;">No hay notas registradas todavía.</div>';
-        return;
-      }
-
-      notas.forEach((n, idx) => {
-        let div = document.createElement('div');
-        div.className = 'nota-item';
-        div.innerHTML = `
-          <div class="nota-header-row">
-            <span class="nota-fecha">📅 ${n.fecha}</span>
-            <div class="nota-acciones">
-              <button class="btn-acc btn-editar" onclick="prepararEdicionNota(${idx})">✏️ Editar</button>
-              <button class="btn-acc btn-eliminar" onclick="eliminarNotaBitacora(${idx})">🗑️ Eliminar</button>
-            </div>
-          </div>
-          <div>${n.texto}</div>
-        `;
-        lista.appendChild(div);
-      });
-    }
-
-    window.guardarNotaBitacora = async function() {
-      const texto = document.getElementById('textoNuevaNota').value.trim();
-      if (!texto) return alert("Escribe una nota antes de guardar.");
-
-      if (!bitacorasGlobal[alumnoActualId]) {
-        bitacorasGlobal[alumnoActualId] = [];
-      }
-
-      const ahora = new Date();
-      const fechaFormateada = ahora.toLocaleDateString() + ' ' + ahora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-      if (editandoIndice !== null) {
-        bitacorasGlobal[alumnoActualId][editandoIndice].texto = texto;
-        bitacorasGlobal[alumnoActualId][editandoIndice].fecha = fechaFormateada + " (Modificada)";
-        editandoIndice = null;
-        document.getElementById('labelEditorNota').innerText = "Agregar nueva nota o compromiso:";
-        document.getElementById('btnGuardarNota').innerText = "💾 Guardar Nota";
-      } else {
-        bitacorasGlobal[alumnoActualId].push({
-          texto: texto,
-          fecha: fechaFormateada
-        });
-      }
-
-      try {
-        await setDoc(doc(db, "bitacoras_8egb", alumnoActualId), {
-          notas: bitacorasGlobal[alumnoActualId]
-        });
-        document.getElementById('textoNuevaNota').value = '';
-        renderizarHistorialNotas();
-        actualizarIndicadoresNotas();
-      } catch (e) {
-        console.error("Error al guardar en Firebase: ", e);
-        alert("Hubo un error al guardar en la nube.");
-      }
-    }
-
-    window.prepararEdicionNota = function(idx) {
-      editandoIndice = idx;
-      const nota = (bitacorasGlobal[alumnoActualId] || [])[idx];
-      document.getElementById('textoNuevaNota').value = nota.texto;
-      document.getElementById('labelEditorNota').innerText = `Editando nota #${idx + 1}:`;
-      document.getElementById('btnGuardarNota').innerText = "💾 Actualizar Nota";
-      document.getElementById('textoNuevaNota').focus();
-    }
-
-    window.eliminarNotaBitacora = async function(idx) {
-      if (!confirm("¿Estás seguro de eliminar esta nota?")) return;
-
-      const notasArr = bitacorasGlobal[alumnoActualId] || [];
-      notasArr.splice(idx, 1);
-      
-      try {
-        await setDoc(doc(db, "bitacoras_8egb", alumnoActualId), {
-          notas: notasArr
-        });
-        renderizarHistorialNotas();
-        actualizarIndicadoresNotas();
-      } catch (e) {
-        console.error("Error al eliminar nota: ", e);
-      }
-    }
-
-    window.descargarPDFBitacora = function() {
-      const { jsPDF } = window.jspdf;
-      const docPdf = new jsPDF();
-      const notas = bitacorasGlobal[alumnoActualId] || [];
-
-      docPdf.setFillColor(30, 41, 59);
-      docPdf.rect(0, 0, 210, 25, "F");
-
-      docPdf.setTextColor(255, 255, 255);
-      docPdf.setFont("helvetica", "bold");
-      docPdf.setFontSize(14);
-      docPdf.text("REPORTE DE SEGUIMIENTO - 8 EGB", 14, 16);
-
-      docPdf.setTextColor(15, 23, 42);
-      docPdf.setFontSize(11);
-      docPdf.text(`Estudiante: ${alumnoActualNombre}`, 14, 38);
-      docPdf.text(`Fecha de emisión: ${new Date().toLocaleDateString()}`, 14, 45);
-
-      docPdf.setDrawColor(56, 189, 248);
-      docPdf.line(14, 50, 196, 50);
-
-      let yPos = 60;
-      docPdf.setFontSize(10);
-
-      if (notas.length === 0) {
-        docPdf.setTextColor(100, 100, 100);
-        docPdf.text("No registra anotaciones ni compromisos previos en su bitácora.", 14, yPos);
-      } else {
-        notas.forEach((n, index) => {
-          if (yPos > 270) {
-            docPdf.addPage();
-            yPos = 20;
-          }
-          docPdf.setFont("helvetica", "bold");
-          docPdf.setTextColor(2, 132, 199);
-          docPdf.text(`Registro #${index + 1} - ${n.fecha}`, 14, yPos);
-          
-          docPdf.setFont("helvetica", "normal");
-          docPdf.setTextColor(15, 23, 42);
-          
-          const textoLineas = docPdf.splitTextToSize(n.texto, 180);
-          docPdf.text(textoLineas, 14, yPos + 5);
-          
-          yPos += (textoLineas.length * 5) + 10;
-        });
-      }
-
-      docPdf.save(`Bitacora_8EGB_${alumnoActualNombre.replace(/[^a-zA-Z]/g, "_")}.pdf`);
-    }
-
-    function shuffle(array) {
-      let currentIndex = array.length, randomIndex;
-      while (currentIndex !== 0) {
-        randomIndex = Math.floor(Math.random() * currentIndex);
-        currentIndex--;
-        [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
-      }
-      return array;
-    }
-
-    window.generarGrupos = function() {
-      const disponibles = alumnos.filter(a => !document.getElementById(`card-${a.id}`).classList.contains('used'));
-
-      if (disponibles.length === 0) {
-        alert("¡Todos los estudiantes ya han sido seleccionados o agrupados! Restaura el tablero si deseas volver a agrupar.");
-        return;
-      }
-
-      let lista = shuffle([...disponibles]);
-      let grupos = [];
-      let idsSeleccionados = [];
-
-      let total = lista.length;
-      let i = 0;
-
-      while (total - i >= 3) {
-        let grupoActual = [];
-        for (let j = 0; j < 3; j++) {
-          let alumnoObj = lista[i++];
-          grupoActual.push(alumnoObj);
-          idsSeleccionados.push(alumnoObj.id);
-        }
-        grupos.push(grupoActual);
-      }
-
-      if (i < total) {
-        let grupoSobrante = [];
-        while (i < total) {
-          let alumnoObj = lista[i++];
-          grupoSobrante.push(alumnoObj);
-          idsSeleccionados.push(alumnoObj.id);
-        }
-        grupos.push(grupoSobrante);
-      }
-
-      gruposUltimos = grupos;
-
-      grupos.forEach((_, idx) => {
-        if (puntajesGrupos[idx] === undefined) puntajesGrupos[idx] = 10.0;
-      });
-
-      idsSeleccionados.forEach(id => {
-        document.getElementById(`card-${id}`).classList.add('used');
-      });
-
-      const modalBody = document.getElementById('modalBodyGrupos');
-      modalBody.innerHTML = '';
-
-      grupos.forEach((g, index) => {
-        let cardDiv = document.createElement('div');
-        cardDiv.className = 'group-card';
-        
-        let htmlMembers = g.map(m => `<div class="group-member-name">${obtenerNombreParaGrupo(m, alumnos)}</div>`).join('');
-
-        cardDiv.innerHTML = `
-          <div class="group-card-header">
-            <h3>Grupo ${index + 1} (${g.length} pers.)</h3>
-            <button class="btn-copy-group" onclick="copiarGrupo(${index})">📋 Copiar</button>
-          </div>
-
-          <div class="digital-score-container" id="digital-container-${index}">
-            <button class="score-btn minus" onclick="modificarNota(${index}, -0.5)">-0.5</button>
-            <div class="digital-clock" id="score-clock-${index}">10.0</div>
-            <button class="score-btn plus" onclick="modificarNota(${index}, 0.5)">+0.5</button>
-          </div>
-
-          <div class="group-members-list">
-            ${htmlMembers}
-          </div>
-        `;
-        modalBody.appendChild(cardDiv);
-      });
-
-      document.getElementById('modalGrupos').classList.add('active');
-      document.getElementById('youtubeAudio').src = "https://www.youtube.com/embed/nETlIcLmSFU?autoplay=1";
-      iniciarTemporizador(120, grupos.length);
-    }
-
-    function iniciarTemporizador(duracionSegundos, totalGrupos) {
-      clearInterval(timerInterval);
-      let tiempoRestante = duracionSegundos;
-      const timerDisplay = document.getElementById('timerDisplay');
-
-      function actualizarReloj() {
-        let minutos = Math.floor(tiempoRestante / 60);
-        let segundos = tiempoRestante % 60;
-        timerDisplay.textContent = `${minutos < 10 ? '0' : ''}${minutos}:${segundos < 10 ? '0' : ''}${segundos}`;
-
-        if (tiempoRestante <= 0) {
-          clearInterval(timerInterval);
-          timerDisplay.textContent = "¡LISTOS!";
-          document.getElementById('youtubeAudio').src = "";
-          
-          for (let i = 0; i < totalGrupos; i++) {
-            const container = document.getElementById(`digital-container-${i}`);
-            if (container) container.style.display = 'flex';
-          }
-        }
-        tiempoRestante--;
-      }
-
-      actualizarReloj();
-      timerInterval = setInterval(actualizarReloj, 1000);
-    }
-
-    window.modificarNota = function(grupoIdx, cambio) {
-      if (puntajesGrupos[grupoIdx] === undefined) puntajesGrupos[grupoIdx] = 10.0;
-      puntajesGrupos[grupoIdx] += cambio;
-      if (puntajesGrupos[grupoIdx] < 0) puntajesGrupos[grupoIdx] = 0;
-
-      const clock = document.getElementById(`score-clock-${grupoIdx}`);
-      if (clock) clock.textContent = puntajesGrupos[grupoIdx].toFixed(1);
-    };
-
-    window.copiarGrupo = function(index) {
-      const g = gruposUltimos[index];
-      let texto = `*Grupo ${index + 1} (Nota: ${puntajesGrupos[index].toFixed(1)})*\n` + g.map(m => `- ${obtenerNombreParaGrupo(m, alumnos)}`).join('\n');
-      navigator.clipboard.writeText(texto).then(() => {
-        alert(`¡Grupo ${index + 1} copiado al portapapeles!`);
-      });
-    }
-
-    window.copiarTodosLosGrupos = function() {
-      let textoTotal = "EQUIPOS DE TRABAJO - 8 EGB\n\n";
-      gruposUltimos.forEach((g, index) => {
-        textoTotal += `*Grupo ${index + 1} (Nota: ${puntajesGrupos[index].toFixed(1)})*\n` + g.map(m => `- ${obtenerNombreParaGrupo(m, alumnos)}`).join('\n') + "\n\n";
-      });
-      navigator.clipboard.writeText(textoTotal.trim()).then(() => {
-        alert("¡Todos los grupos fueron copiados al portapapeles!");
-      });
-    }
-
-    window.cerrarModalGrupos = function() {
-      clearInterval(timerInterval);
-      document.getElementById('youtubeAudio').src = "";
-      document.getElementById('modalGrupos').classList.remove('active');
-    }
-
-    cargarUbicacionAula();
-    cargarBitacorasNube();
-  </script>
-</body>
-</html>
