@@ -172,3 +172,160 @@
     @keyframes moveGhostAcross {
       0% { transform: translate(0, -50%) translateY(0) scaleX(1); }
       48% { transform: translate(calc(100vw - 120px), -50%) translateY(-6px) scaleX(1); }
+      50% { transform: translate(calc(100vw - 120px), -50%) translateY(0) scaleX(-1); }
+      98% { transform: translate(0, -50%) translateY(6px) scaleX(-1); }
+      100% { transform: translate(0, -50%) translateY(0) scaleX(1); }
+    }
+    .countdown-timer {
+      font-size: 1.8rem; font-weight: 900; color: #facc15;
+      text-shadow: 0 0 8px rgba(250, 204, 21, 0.4); margin: 1px 0;
+    }
+
+    .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+    .group-card {
+      background-color: #0f172a; border: 1px solid #334155; border-radius: 6px;
+      padding: 6px; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    }
+    .group-card-header {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #1e293b; padding-bottom: 3px; margin-bottom: 4px;
+    }
+    .group-card h3 { margin: 0; font-size: 12px; color: #facc15; display: flex; align-items: center; gap: 6px; }
+    .btn-copy-group { background: none; border: none; cursor: pointer; font-size: 11px; color: #38bdf8; padding: 1px 4px; border-radius: 3px; }
+    .btn-copy-group:hover { background-color: #1e293b; }
+
+    .digital-score-container {
+      display: none; align-items: center; justify-content: center; gap: 6px;
+      background-color: #020617; border: 1px solid #334155; border-radius: 4px;
+      padding: 3px 6px; margin: 3px 0; width: 100%;
+    }
+    .digital-clock {
+      font-family: monospace; font-size: 1.2rem; font-weight: bold; color: #38bdf8;
+      background-color: #0f172a; padding: 1px 8px; border-radius: 3px; letter-spacing: 1px; border: 1px solid #1e293b;
+    }
+    .score-btn { background-color: #334155; color: white; border: none; padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; cursor: pointer; }
+    .score-btn.plus { background-color: #16a34a; }
+    .score-btn.plus:hover { background-color: #15803d; }
+    .score-btn.minus { background-color: #dc2626; }
+    .score-btn.minus:hover { background-color: #b91c1c; }
+
+    .group-members-list { width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: center; margin-top: 2px; }
+    .group-member-name { font-size: 12px; color: #f8fafc; font-weight: 500; }
+
+    .classroom-toolbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 8px; background-color: #0f172a; padding: 6px 10px; border-radius: 6px;
+      border: 1px solid #334155; font-size: 11px;
+    }
+    .classroom-controls-right {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .classroom-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .legend-pill { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #e2e8f0; }
+    .legend-circle { width: 10px; height: 10px; border-radius: 50%; background-color: #ffffff; display: inline-block; }
+
+    .classroom-board {
+      background-color: #0b1220; border: 1px solid #334155; border-radius: 8px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      transition: transform 0.25s ease;
+    }
+    .classroom-board.mirrored {
+      transform: scaleX(-1);
+    }
+    .classroom-board.mirrored .seat-box,
+    .classroom-board.mirrored .teacher-desk-box,
+    .classroom-board.mirrored .row-label,
+    .classroom-board.mirrored .col-label {
+      transform: scaleX(-1);
+    }
+
+    .classroom-grid {
+      display: grid; grid-template-columns: 34px repeat(4, minmax(110px, 1fr));
+      gap: 6px; align-items: center;
+    }
+    .row-label {
+      font-size: 11px; font-weight: 800; color: #94a3b8; text-align: center;
+    }
+    .col-label {
+      font-size: 11px; font-weight: 800; color: #38bdf8; text-align: center; padding-bottom: 2px;
+    }
+    .seat-box {
+      position: relative;
+      background-color: #f8f32b; border: 1px solid #0000ff; border-radius: 6px;
+      padding: 6px 8px; min-height: 52px; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center;
+      cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .classroom-board.locked .seat-box {
+      cursor: default;
+    }
+    .classroom-board:not(.locked) .seat-box:hover {
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .seat-selected {
+      border-color: #facc15 !important;
+      box-shadow: 0 0 0 2px #facc15, 0 0 12px rgba(250, 204, 21, 0.45);
+    }
+    .seat-name { font-size: 13px; font-weight: 800; color: #0000ff; line-height: 1.15; }
+    .copia-corner-dot {
+      position: absolute; top: 6px; right: 6px;
+      width: 9px; height: 9px; border-radius: 50%;
+      background-color: #ffffff; pointer-events: none;
+    }
+
+    .front-zone-row {
+      display: grid; grid-template-columns: 34px repeat(4, minmax(110px, 1fr));
+      gap: 6px; align-items: center; margin-top: 4px; padding-top: 6px;
+      border-top: 1px dashed #334155;
+    }
+    .teacher-desk-box {
+      grid-column: 5;
+      background-color: #b97218; border: 1px solid #3b82f6; border-radius: 6px;
+      padding: 6px 10px; text-align: center; color: #ffffff; font-size: 11px; font-weight: 800;
+      width: 78%; justify-self: end;
+    }
+
+    #audioContainer { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>REGISTRO DE PARTICIPACIÓN - 8 EGB</h1>
+    <div class="view-switch-container">
+      <span>Modo Estudiante</span>
+      <label class="switch">
+        <input type="checkbox" id="teacherModeToggle" onchange="toggleTeacherMode()">
+        <span class="slider"></span>
+      </label>
+      <span>Modo Profesor</span>
+    </div>
+  </header>
+
+  <div class="grid-container" id="grid"></div>
+
+  <footer>
+    <button class="action-btn group-btn" onclick="generarGrupos()">Crear Grupos</button>
+    <button class="action-btn map-btn" onclick="abrirModalUbicacion()">🗺️ Ubicación en el Aula</button>
+    <button class="action-btn reset-btn" onclick="resetAll()">Restaurar Todo el Tablero</button>
+  </footer>
+
+  <div class="modal-overlay" id="modalUbicacion">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="tituloUbicacion">Ubicación en el Aula - 8 EGB (Vista Espejo para Pizarra)</h2>
+        <button class="close-modal" onclick="cerrarModalUbicacion()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="classroom-toolbar">
+          <div class="classroom-legend">
+            <span class="legend-pill"><span class="legend-circle"></span> Cerca escritorio</span>
+            <span id="estadoIntercambioTexto" style="color:#94a3b8;">Candado activo: desbloquea para intercambiar puestos.</span>
+          </div>
+          <div class="classroom-controls-right">
+            <button class="action-btn lock-btn-locked" id="btnCandadoAula" style="font-size:11px; padding:3px 8px;" onclick="alternarCandadoAula()">🔒 Bloqueado</button>
+            <button class="action-btn group-btn" style="font-size:11px; padding:3px 8px;" onclick="alternarEspejoAula()">🪞 Vista Espejo</button>
+            <button class="action-btn secondary-btn" style="font-size:11px; padding:3px 8px;" onclick="restaurarUbicacionPorDefecto()">↺ Por Defecto</button>
+          </div>
+        </div>
